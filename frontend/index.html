@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoadChange 360° — Giám sát biến động cung đường</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css" />
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot">360°</div>
+      <div>
+        <h1>RoadChange 360°</h1>
+        <p>Đối chiếu cung đường xe máy (3 ngày trước vs Hôm nay)</p>
+      </div>
+    </div>
+    <div class="topbar-controls">
+      <button id="btnOpenUpload" class="btn btn-primary">+ Tải lên &amp; Phân tích mới</button>
+      <button id="activeJobPill" class="badge badge-warn hidden" title="Bấm để xem tiến độ xử lý">⏳ Đang phân tích...</button>
+      <label class="control-group">
+        <span>Chuyến kiểm tra:</span>
+        <select id="runSelect"></select>
+      </label>
+      <button id="btnDeleteRun" class="btn btn-muted btn-sm" title="Xóa chuyến đang chọn">Xóa</button>
+      <span id="healthBadge" class="badge badge-neutral">Đang kết nối...</span>
+    </div>
+  </header>
+
+  <section class="filter-bar">
+    <div id="categoryPills" class="category-pills"></div>
+    <div class="secondary-filters">
+      <select id="severityFilter">
+        <option value="all">Mọi mức độ</option>
+        <option value="high">Mức cao</option>
+        <option value="medium">Mức trung bình</option>
+        <option value="low">Mức thấp</option>
+      </select>
+      <select id="statusFilter">
+        <option value="all">Mọi trạng thái</option>
+        <option value="pending">Chờ duyệt</option>
+        <option value="verified">Đã xác nhận</option>
+        <option value="dismissed">Đã đánh dấu báo giả</option>
+      </select>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <section class="left-pane">
+      <div class="card map-card">
+        <div class="card-header">
+          <h2>Bản đồ tuyến đường GPS</h2>
+          <div class="legend">
+            <span><i class="line-base"></i> 3 ngày trước</span>
+            <span><i class="line-curr"></i> Hôm nay</span>
+          </div>
+        </div>
+        <div id="map"></div>
+      </div>
+
+      <div class="card list-card">
+        <div class="card-header">
+          <h2>Danh sách khác biệt (<span id="eventCount">0</span>)</h2>
+        </div>
+        <div id="eventList" class="event-list"></div>
+      </div>
+    </section>
+
+    <section class="right-pane">
+      <div id="emptyDetail" class="card empty-detail">
+        <p>Chọn một điểm trên bản đồ hoặc danh sách bên trái để kiểm tra chi tiết.</p>
+      </div>
+
+      <div id="detailPanel" class="card detail-panel hidden">
+        <div class="detail-head">
+          <div>
+            <div class="detail-badges">
+              <span id="detailCategory" class="pill"></span>
+              <span id="detailSeverity" class="pill"></span>
+              <span id="detailView" class="pill pill-muted"></span>
+              <span id="detailVerifier" class="pill pill-muted"></span>
+            </div>
+            <h2 id="detailTitle"></h2>
+            <p id="detailDesc" class="detail-desc"></p>
+            <div id="detailMeta" class="detail-meta"></div>
+          </div>
+          <div class="review-actions">
+            <button id="btnVerify" class="btn btn-success" data-status="verified">✓ Xác nhận đúng</button>
+            <button id="btnDismiss" class="btn btn-danger" data-status="dismissed">✕ Báo giả</button>
+            <button id="btnPending" class="btn btn-muted" data-status="pending">↺ Chờ duyệt</button>
+          </div>
+        </div>
+
+        <div class="view-tabs">
+          <button class="tab-btn active" data-tab="slider">So sánh kéo Trước / Sau</button>
+          <button class="tab-btn" data-tab="triptych">Song song &amp; Bản đồ nhiệt Diff</button>
+          <button class="tab-btn" data-tab="pano">Toàn cảnh 360° (Pannellum)</button>
+          <label class="bbox-toggle">
+            <input type="checkbox" id="toggleBbox" checked />
+            <span>Hiện khung khoanh vùng</span>
+          </label>
+        </div>
+
+        <div id="tabSlider" class="tab-content active">
+          <div id="sliderBox" class="compare-wrapper">
+            <img id="imgAfter" class="compare-img" alt="Hôm nay" />
+            <div id="bboxOverlay" class="bbox-overlay"></div>
+            <div id="beforeClip" class="before-clip">
+              <img id="imgBefore" class="compare-img" alt="3 ngày trước" />
+            </div>
+            <div id="sliderHandle" class="slider-handle">
+              <div class="slider-line"></div>
+              <div class="slider-knob">⇄</div>
+            </div>
+            <span class="img-tag tag-left">3 NGÀY TRƯỚC</span>
+            <span class="img-tag tag-right">HÔM NAY</span>
+          </div>
+        </div>
+
+        <div id="tabTriptych" class="tab-content">
+          <div class="triptych-grid">
+            <figure>
+              <img id="triBefore" alt="3 ngày trước" />
+              <figcaption>3 ngày trước (Đã căn chỉnh)</figcaption>
+            </figure>
+            <figure>
+              <img id="triAfter" alt="Hôm nay" />
+              <figcaption>Hôm nay</figcaption>
+            </figure>
+            <figure>
+              <img id="triDiff" alt="Diff heatmap" />
+              <figcaption>Bản đồ nhiệt khác biệt (Diff)</figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <div id="tabPano" class="tab-content">
+          <div class="pano-toolbar">
+            <button id="btnPanoAfter" class="btn btn-primary btn-sm">360° Hôm nay</button>
+            <button id="btnPanoBefore" class="btn btn-muted btn-sm">360° 3 ngày trước</button>
+            <span class="pano-hint">Giữ chuột và kéo để xoay toàn cảnh 360°</span>
+          </div>
+          <div id="panoViewer" class="pano-viewer"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="uploadModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2>Tải lên dữ liệu 360° &amp; Phân tích biến động</h2>
+          <p>Tải trực tiếp video 360° và file GPS trên web — không cần chạy lệnh thủ công</p>
+        </div>
+        <button id="btnCloseUpload" class="btn btn-muted btn-sm">✕ Đóng</button>
+      </div>
+
+      <form id="uploadForm" class="modal-body">
+        <div class="form-row">
+          <label class="field">
+            <span>Tên chuyến kiểm tra *</span>
+            <input id="inputRunName" name="run_name" type="text" required placeholder="VD: Cung đường Nguyễn Huệ (24/11 vs 27/11)" />
+          </label>
+        </div>
+
+        <div class="upload-grid">
+          <div class="upload-box">
+            <h3>1. Dữ liệu 3 ngày trước (Baseline)</h3>
+            <label class="field">
+              <span>Video 360° (.mp4 / .insv) *</span>
+              <input id="baselineVideo" name="baseline_video" type="file" accept=".mp4,.insv,.mov,.mkv,.avi" required />
+            </label>
+            <label class="field">
+              <span>File GPS (.gpx / .csv / .srt)</span>
+              <input id="baselineGps" name="baseline_gps" type="file" accept=".gpx,.csv,.srt" />
+              <small>Tùy chọn nếu upload file .insv có nhúng sẵn GPS</small>
+            </label>
+          </div>
+
+          <div class="upload-box">
+            <h3>2. Dữ liệu Hôm nay (Current)</h3>
+            <label class="field">
+              <span>Video 360° (.mp4 / .insv) *</span>
+              <input id="currentVideo" name="current_video" type="file" accept=".mp4,.insv,.mov,.mkv,.avi" required />
+            </label>
+            <label class="field">
+              <span>File GPS (.gpx / .csv / .srt)</span>
+              <input id="currentGps" name="current_gps" type="file" accept=".gpx,.csv,.srt" />
+              <small>Tùy chọn nếu upload file .insv có nhúng sẵn GPS</small>
+            </label>
+          </div>
+        </div>
+
+        <div class="options-grid">
+          <label class="field">
+            <span>Khoảng cách lấy mẫu (mét)</span>
+            <input id="inputStepM" name="step_m" type="number" step="0.5" min="0.5" max="20" value="2.5" />
+          </label>
+          <label class="field">
+            <span>Gemini API Key (tùy chọn)</span>
+            <input id="inputApiKey" name="gemini_api_key" type="password" placeholder="Để trống nếu dùng key của server" />
+          </label>
+        </div>
+
+        <div class="check-row">
+          <label><input id="chkLocalAi" name="use_local_ai" type="checkbox" checked /> Dùng AI Local (YOLOv8n + DINOv2)</label>
+          <label><input id="chkVlm" name="use_vlm" type="checkbox" checked /> Hậu kiểm &amp; mô tả bằng Gemini VLM</label>
+        </div>
+
+        <div id="uploadError" class="alert-error hidden"></div>
+
+        <div class="modal-actions">
+          <button type="submit" id="btnSubmitUpload" class="btn btn-primary">Bắt đầu tải lên &amp; phân tích</button>
+        </div>
+      </form>
+
+      <div id="jobProgressBox" class="job-progress hidden">
+        <div class="progress-header">
+          <strong id="jobStageLabel">Đang tải file lên server...</strong>
+          <span id="jobPctLabel">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="jobProgressFill" class="progress-fill" style="width:0%"></div>
+        </div>
+        <div class="stage-steps">
+          <span class="st-chip" data-stage="1">1. Tách 360°</span>
+          <span class="st-chip" data-stage="2">2. Ghép &amp; Căn chỉnh</span>
+          <span class="st-chip" data-stage="3">3. Lọc AI</span>
+          <span class="st-chip" data-stage="4">4. Gemini VLM</span>
+        </div>
+        <pre id="jobLogBox" class="job-log"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

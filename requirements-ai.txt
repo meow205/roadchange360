@@ -1,0 +1,7 @@
+# Optional Local AI Models (cài thêm nếu muốn chạy CosPlace / DINOv2-small / YOLOv8n trên MPS)
+# Lưu ý: Chạy tốt theo chế độ tuần tự từng bước trên MacBook Air M1 8GB
+torch>=2.3.0
+torchvision>=0.18.0
+ultralytics>=8.3.0
+timm>=1.0.0
+# equilib>=0.6.0  # Không bắt buộc vì đã có projection OpenCV tích hợp sẵn
