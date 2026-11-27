@@ -82,7 +82,7 @@ DEFAULT_VIEWS: tuple[ViewSpec, ...] = (
         width=640,
         height=640,
         roi_top_ratio=0.22,
-        roi_bottom_ratio=0.72,
+        roi_bottom_ratio=0.80,
         roi_left_ratio=0.16,
         roi_right_ratio=0.84,
     ),

@@ -270,6 +270,7 @@ def main() -> None:
             # Pick the most solid, significant change region per view (reject thin edge slivers)
             best_region = None
             best_score = 0.0
+            best_rank = 0.0
             for cnt in contours:
                 x, y, bw, bh = cv2.boundingRect(cnt)
                 area = bw * bh
@@ -284,11 +285,13 @@ def main() -> None:
                 med_score = float(np.median(roi_patch))
                 peak_score = float(np.percentile(roi_patch, 90))
                 score = 0.35 * roi_score + 0.30 * med_score + 0.35 * peak_score
-                if score > best_score:
+                rank = score * (0.85 + 0.15 * min(1.0, area / 8000.0))
+                if score >= 0.44 and rank > best_rank:
+                    best_rank = rank
                     best_score = score
                     best_region = (x, y, bw, bh, area, roi_score)
 
-            if best_region is None or best_score < 0.44:
+            if best_region is None:
                 continue
 
             x, y, bw, bh, area, roi_score = best_region

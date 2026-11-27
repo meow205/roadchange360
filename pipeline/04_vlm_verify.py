@@ -259,7 +259,7 @@ def _precluster_candidates_by_view(candidates: list[dict], radius_m: float) -> l
         candidates,
         group_key="view_name",
         radius_m=radius_m,
-        score_fn=lambda g: g["change_score"] * (0.7 + 0.3 * min(1.0, (g["bbox_xywh"][2] * g["bbox_xywh"][3]) / 12000.0)),
+        score_fn=lambda g: g["change_score"],
     )
     reps.sort(key=lambda it: it["change_score"], reverse=True)
     return reps

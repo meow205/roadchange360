@@ -132,11 +132,11 @@ def _align_baseline_to_current(
         det = float(np.linalg.det(homography[:2, :2]))
         tx, ty = abs(float(homography[0, 2])), abs(float(homography[1, 2]))
         if (
-            0.45 <= det <= 2.2
-            and abs(homography[2, 0]) < 1.8e-3
-            and abs(homography[2, 1]) < 1.8e-3
-            and tx < 0.20 * w
-            and ty < 0.22 * h
+            0.68 <= det <= 1.48
+            and abs(homography[2, 0]) < 1.2e-3
+            and abs(homography[2, 1]) < 1.2e-3
+            and tx < 0.16 * w
+            and ty < 0.16 * h
         ):
             warped = cv2.warpPerspective(
                 base_img, homography, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT
@@ -145,7 +145,8 @@ def _align_baseline_to_current(
             valid_mask = cv2.warpPerspective(
                 ones, homography, (w, h), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT
             )
-            return warped, valid_mask, {"method": "homography", "inliers": inliers}
+            if float((valid_mask > 0).mean()) >= 0.68:
+                return warped, valid_mask, {"method": "homography", "inliers": inliers}
 
     # Safe fallback: similarity/affine partial transform
     affine, aff_inliers = cv2.estimateAffinePartial2D(src_pts, dst_pts, method=cv2.RANSAC, ransacReprojThreshold=5.0)
@@ -153,13 +154,14 @@ def _align_baseline_to_current(
         aff_count = int(aff_inliers.sum()) if aff_inliers is not None else 0
         scale = float(np.sqrt(affine[0, 0] ** 2 + affine[0, 1] ** 2))
         tx, ty = abs(float(affine[0, 2])), abs(float(affine[1, 2]))
-        if aff_count >= 6 and 0.72 <= scale <= 1.38 and tx < 0.18 * w and ty < 0.18 * h:
+        if aff_count >= 6 and 0.78 <= scale <= 1.28 and tx < 0.16 * w and ty < 0.16 * h:
             warped = cv2.warpAffine(base_img, affine, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
             ones = np.full((h, w), 255, dtype=np.uint8)
             valid_mask = cv2.warpAffine(
                 ones, affine, (w, h), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT
             )
-            return warped, valid_mask, {"method": "affine", "inliers": aff_count}
+            if float((valid_mask > 0).mean()) >= 0.68:
+                return warped, valid_mask, {"method": "affine", "inliers": aff_count}
 
     mask = np.full((h, w), 255, dtype=np.uint8)
     return base_img.copy(), mask, {"method": "identity_fallback", "inliers": inliers}
