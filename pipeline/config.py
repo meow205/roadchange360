@@ -126,10 +126,12 @@ SEVERITIES: tuple[str, ...] = ("low", "medium", "high")
 
 
 def get_compute_device() -> str:
-    """Return 'mps' on Apple Silicon when PyTorch MPS is ready, else 'cpu'."""
+    """Return 'cuda' on NVIDIA/Colab GPU, 'mps' on Apple Silicon, else 'cpu'."""
     try:
         import torch
 
+        if torch.cuda.is_available():
+            return "cuda"
         if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
             return "mps"
     except ImportError:
@@ -138,11 +140,13 @@ def get_compute_device() -> str:
 
 
 def release_memory() -> None:
-    """Force garbage collection and release Apple Silicon MPS cache."""
+    """Force garbage collection and release GPU cache (CUDA or Apple Silicon MPS)."""
     gc.collect()
     try:
         import torch
 
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
         if hasattr(torch, "mps") and hasattr(torch.mps, "empty_cache"):
             torch.mps.empty_cache()
     except Exception:
